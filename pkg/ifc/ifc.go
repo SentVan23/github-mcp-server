@@ -85,6 +85,18 @@ func LabelListIssues(isPrivate bool) SecurityLabel {
 	return PublicUntrusted()
 }
 
+// LabelRepoUserContent returns the IFC label for user-authored content scoped
+// to a repository when that tool has not opted into a more specific integrity
+// policy. Confidentiality follows repository visibility, while integrity stays
+// untrusted because the payload can contain free-form issue, pull request,
+// discussion, review, or comment text.
+func LabelRepoUserContent(isPrivate bool) SecurityLabel {
+	if isPrivate {
+		return PrivateUntrusted()
+	}
+	return PublicUntrusted()
+}
+
 // LabelGetFileContents returns the IFC label for a get_file_contents result.
 // Public repository file contents may be authored by anyone via pull requests
 // and are therefore untrusted. In private repositories only collaborators can
@@ -100,11 +112,13 @@ func LabelGetFileContents(isPrivate bool) SecurityLabel {
 // result, joining per-repository labels across all matched repositories.
 // Used by both search_issues and search_repositories.
 //
-// Public-only results are untrusted and public. If any matched repository is
-// private, the joined label is trusted and private because private repository
-// content is treated as trusted collaborator-authored data. The reader set is
-// opaque (the "private" marker); the client engine resolves concrete readers
-// on demand at egress decision time.
+// Public-only results are untrusted and public. All-private results are trusted
+// and private because private repository content is treated as trusted
+// collaborator-authored data. Mixed public/private results are untrusted and
+// private: the public items keep the joined payload's integrity untrusted,
+// while the private items keep the joined payload's confidentiality private.
+// The reader set is opaque (the "private" marker); the client engine resolves
+// concrete readers on demand at egress decision time.
 //
 // An empty result set is treated as public-untrusted (no repository data is
 // leaked).
@@ -119,12 +133,22 @@ func LabelGetFileContents(isPrivate bool) SecurityLabel {
 // until then they would invite unsafe declassification of a "public" item that
 // actually arrived alongside private data.
 func LabelSearchIssues(repoVisibilities []bool) SecurityLabel {
+	var anyPrivate, anyPublic bool
 	for _, isPrivate := range repoVisibilities {
 		if isPrivate {
-			return PrivateTrusted()
+			anyPrivate = true
+		} else {
+			anyPublic = true
 		}
 	}
-	return PublicUntrusted()
+	switch {
+	case anyPrivate && anyPublic:
+		return PrivateUntrusted()
+	case anyPrivate:
+		return PrivateTrusted()
+	default:
+		return PublicUntrusted()
+	}
 }
 
 // LabelRepoMetadata returns the IFC label for structural repository metadata

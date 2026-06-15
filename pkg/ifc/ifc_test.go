@@ -24,6 +24,24 @@ func TestLabelListIssues(t *testing.T) {
 	})
 }
 
+func TestLabelRepoUserContent(t *testing.T) {
+	t.Parallel()
+
+	t.Run("public repo user content is untrusted and public", func(t *testing.T) {
+		t.Parallel()
+		label := LabelRepoUserContent(false)
+		assert.Equal(t, IntegrityUntrusted, label.Integrity)
+		assert.Equal(t, ConfidentialityPublic, label.Confidentiality)
+	})
+
+	t.Run("private repo user content is untrusted and private", func(t *testing.T) {
+		t.Parallel()
+		label := LabelRepoUserContent(true)
+		assert.Equal(t, IntegrityUntrusted, label.Integrity)
+		assert.Equal(t, ConfidentialityPrivate, label.Confidentiality)
+	})
+}
+
 func TestLabelSearchIssues(t *testing.T) {
 	t.Parallel()
 
@@ -51,9 +69,9 @@ func TestLabelSearchIssues(t *testing.T) {
 			wantConfidential: ConfidentialityPublic,
 		},
 		{
-			name:             "any private match flips to trusted private",
+			name:             "mixed public and private repos become untrusted private",
 			visibilities:     []bool{false, true, false},
-			wantIntegrity:    IntegrityTrusted,
+			wantIntegrity:    IntegrityUntrusted,
 			wantConfidential: ConfidentialityPrivate,
 		},
 		{
