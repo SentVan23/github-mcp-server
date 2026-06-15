@@ -76,10 +76,11 @@ func LabelGetMe() SecurityLabel {
 // LabelListIssues returns the IFC label for a list_issues result.
 // Public repositories are universally readable; private repositories are
 // restricted to their collaborators (resolved client-side from the marker).
-// Issue contents are attacker-controllable, so integrity is always untrusted.
+// Public repository issue contents are attacker-controllable, while private
+// repository issues are treated as trusted collaborator-authored data.
 func LabelListIssues(isPrivate bool) SecurityLabel {
 	if isPrivate {
-		return PrivateUntrusted()
+		return PrivateTrusted()
 	}
 	return PublicUntrusted()
 }
@@ -99,12 +100,11 @@ func LabelGetFileContents(isPrivate bool) SecurityLabel {
 // result, joining per-repository labels across all matched repositories.
 // Used by both search_issues and search_repositories.
 //
-// Integrity is always untrusted because results expose user-authored content.
-//
-// Confidentiality follows the IFC meet (greatest lower bound): if any matched
-// repository is private the joined label is private; otherwise public. The
-// reader set is opaque (the "private" marker); the client engine resolves
-// concrete readers on demand at egress decision time.
+// Public-only results are untrusted and public. If any matched repository is
+// private, the joined label is trusted and private because private repository
+// content is treated as trusted collaborator-authored data. The reader set is
+// opaque (the "private" marker); the client engine resolves concrete readers
+// on demand at egress decision time.
 //
 // An empty result set is treated as public-untrusted (no repository data is
 // leaked).
@@ -121,7 +121,7 @@ func LabelGetFileContents(isPrivate bool) SecurityLabel {
 func LabelSearchIssues(repoVisibilities []bool) SecurityLabel {
 	for _, isPrivate := range repoVisibilities {
 		if isPrivate {
-			return PrivateUntrusted()
+			return PrivateTrusted()
 		}
 	}
 	return PublicUntrusted()
